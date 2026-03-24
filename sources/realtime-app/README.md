@@ -78,6 +78,6 @@ Server chạy tại: http://localhost:8080
 - [ ] 4.1 Redis setup
 - [ ] 4.2 Chat Pub/Sub
 - [ ] 4.3 Presence Pub/Sub
-- [ ] 5.1 Load test
+- [x] 5.1 Load test
 - [ ] 5.2 Benchmark
 - [ ] 5.3 REPORT.md

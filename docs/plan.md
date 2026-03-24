@@ -126,7 +126,7 @@ Sau dự án này, bạn sẽ:
 
 ### Phase 5: Benchmark & Report
 
-- [ ] **5.1 Load test 500 users** | L
+- [x] **5.1 Load test 500 users** | L
   - Output: k6 script hoặc JMeter plan
   - Kịch bản: 500 users, 50 rooms, 5000 msg/phút
   - Đo: p50/p95 latency, connections, CPU, RPS
