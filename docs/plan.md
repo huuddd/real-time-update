@@ -112,7 +112,7 @@ Sau dự án này, bạn sẽ:
   - Output: `RedisConfig.java`, `application.yml` (Redis connection)
   - Doc: Redis Pub/Sub model, so sánh với Kafka/NATS
 
-- [ ] **4.2 Chat message Pub/Sub — multi-instance broadcast** | M
+- [x] **4.2 Chat message Pub/Sub — multi-instance broadcast** | M
   - Output: `ChatMessagePublisher.java`, `ChatMessageSubscriber.java`
   - Khi server A nhận message → publish Redis → server B nhận + broadcast WS
   - Doc: Horizontal scaling pattern, message ordering

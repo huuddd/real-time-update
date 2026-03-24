@@ -1,9 +1,13 @@
 package com.example.realtime.pubsub;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
 
 /**
  * Redis Publisher — publish messages tới Redis channels.
@@ -30,10 +34,21 @@ public class RedisPublisher {
     private static final String CHAT_CHANNEL_PREFIX = "chat:room:";
     private static final String PRESENCE_CHANNEL = "presence:events";
 
-    private final StringRedisTemplate redisTemplate;
+    /**
+     * Unique ID cho server instance này.
+     *
+     * Mỗi lần server start → UUID mới.
+     * Dùng để chống loop: subscriber check originServerId == SERVER_ID → skip.
+     */
+    public static final String SERVER_ID = UUID.randomUUID().toString().substring(0, 8);
 
-    public RedisPublisher(StringRedisTemplate redisTemplate) {
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+
+    public RedisPublisher(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
+        log.info("Redis Publisher initialized (SERVER_ID={})", SERVER_ID);
     }
 
     /**
@@ -44,8 +59,11 @@ public class RedisPublisher {
      */
     public void publishChatMessage(String roomId, String messageJson) {
         String channel = CHAT_CHANNEL_PREFIX + roomId;
-        redisTemplate.convertAndSend(channel, messageJson);
-        log.debug("Redis PUBLISH [{}]: {}", channel, messageJson);
+        String wrappedJson = wrapMessage(messageJson);
+        if (wrappedJson != null) {
+            redisTemplate.convertAndSend(channel, wrappedJson);
+            log.debug("Redis PUBLISH [{}]: {}", channel, wrappedJson);
+        }
     }
 
     /**
@@ -54,7 +72,23 @@ public class RedisPublisher {
      * @param eventJson JSON string của PresenceEvent
      */
     public void publishPresenceEvent(String eventJson) {
-        redisTemplate.convertAndSend(PRESENCE_CHANNEL, eventJson);
-        log.debug("Redis PUBLISH [{}]: {}", PRESENCE_CHANNEL, eventJson);
+        String wrappedJson = wrapMessage(eventJson);
+        if (wrappedJson != null) {
+            redisTemplate.convertAndSend(PRESENCE_CHANNEL, wrappedJson);
+            log.debug("Redis PUBLISH [{}]: {}", PRESENCE_CHANNEL, wrappedJson);
+        }
+    }
+
+    /**
+     * Wrap payload với originServerId để chống loop.
+     */
+    private String wrapMessage(String payload) {
+        try {
+            RedisMessageWrapper wrapper = new RedisMessageWrapper(SERVER_ID, payload);
+            return objectMapper.writeValueAsString(wrapper);
+        } catch (JsonProcessingException e) {
+            log.error("Failed to wrap Redis message", e);
+            return null;
+        }
     }
 }

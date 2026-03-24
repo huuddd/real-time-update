@@ -79,7 +79,7 @@ Server chạy tại: http://localhost:8080
 - [ ] 3.1 Metrics endpoint
 - [ ] 3.2 Client polling
 - [x] 4.1 Redis setup
-- [ ] 4.2 Chat Pub/Sub
+- [x] 4.2 Chat Pub/Sub
 - [ ] 4.3 Presence Pub/Sub
 - [ ] 5.1 Load test
 - [ ] 5.2 Benchmark

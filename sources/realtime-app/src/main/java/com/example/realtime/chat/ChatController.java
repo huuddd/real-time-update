@@ -8,6 +8,9 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import com.example.realtime.pubsub.RedisPublisher;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.time.Instant;
 
 /**
@@ -32,11 +35,17 @@ public class ChatController {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final ChatMessageStore messageStore;
+    private final RedisPublisher redisPublisher;
+    private final ObjectMapper objectMapper;
 
     public ChatController(SimpMessagingTemplate messagingTemplate,
-                          ChatMessageStore messageStore) {
+                          ChatMessageStore messageStore,
+                          RedisPublisher redisPublisher,
+                          ObjectMapper objectMapper) {
         this.messagingTemplate = messagingTemplate;
         this.messageStore = messageStore;
+        this.redisPublisher = redisPublisher;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -63,8 +72,11 @@ public class ChatController {
         // Lưu vào in-memory store
         messageStore.addMessage(roomId, message);
 
-        // Broadcast tới tất cả subscribers trong room
+        // Broadcast tới tất cả subscribers trong room (local)
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish tới Redis → server khác nhận và broadcast cho clients của nó
+        publishToRedis(roomId, message);
     }
 
     /**
@@ -85,6 +97,9 @@ public class ChatController {
 
         messageStore.addMessage(roomId, message);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish tới Redis
+        publishToRedis(roomId, message);
     }
 
     /**
@@ -105,5 +120,24 @@ public class ChatController {
 
         messageStore.addMessage(roomId, message);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish tới Redis
+        publishToRedis(roomId, message);
+    }
+
+    /**
+     * Publish chat message tới Redis Pub/Sub.
+     *
+     * Flow: serialize ChatMessage → JSON → RedisPublisher → Redis channel.
+     * Server khác subscribe → nhận → broadcast WS local.
+     * Chống loop: RedisSubscriber skip messages có originServerId == SERVER_ID.
+     */
+    private void publishToRedis(String roomId, ChatMessage message) {
+        try {
+            String json = objectMapper.writeValueAsString(message);
+            redisPublisher.publishChatMessage(roomId, json);
+        } catch (Exception e) {
+            log.warn("Failed to publish chat message to Redis: {}", e.getMessage());
+        }
     }
 }
