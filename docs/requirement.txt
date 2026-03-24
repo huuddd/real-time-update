@@ -1,0 +1,208 @@
+
+## 1️⃣ Bối cảnh (Scenario)
+
+Bạn xây dựng một **ứng dụng Chat + Activity Feed** cho một workspace (giống Slack / Discord đơn giản).
+
+### Các loại update cần hỗ trợ:
+
+1.  **Tin nhắn mới** (real‑time, 2 chiều)
+2.  **Trạng thái online/offline** (presence)
+3.  **Activity feed** (log hệ thống, chỉ server → client)
+4.  **Dashboard thống kê** (update định kỳ, không cần real‑time gắt)
+
+👉 Mục tiêu:  
+**Chọn ĐÚNG real‑time pattern cho TỪNG loại update**, không dùng “1 búa đập tất cả”.
+
+***
+
+## 2️⃣ Mục tiêu học tập (Learning Objectives)
+
+Sau bài này, dev phải trả lời được:
+
+1.  Khi nào dùng **Polling / SSE / WebSocket / WebRTC**
+2.  Phân biệt rõ:
+    *   **Client → Server protocol**
+    *   **Server‑side propagation** (Polling vs Pub/Sub)
+3.  Hiểu **trade‑off latency – complexity – scale**
+4.  Biết cách **trả lời interview** về real‑time updates
+5.  Không còn **over‑engineer WebSocket cho mọi thứ**
+
+***
+
+## 3️⃣ Functional Requirements (Yêu cầu chức năng)
+
+### 3.1 Chat (core real‑time)
+
+*   User gửi tin nhắn trong room
+*   Tất cả user trong room thấy **ngay lập tức**
+*   Có typing indicator 
+
+👉 **Bắt buộc**: real‑time **2 chiều**
+
+***
+
+### 3.2 Presence (online / offline)
+
+*   Khi user vào / rời app → người khác thấy trạng thái thay đổi
+*   Chấp nhận delay vài trăm ms
+
+👉 **Server → client**, update không quá dày
+
+***
+
+### 3.3 Activity Feed
+
+*   Hệ thống sinh event:
+    *   user joined room
+    *   file uploaded
+    *   admin action
+*   User chỉ **xem**, không gửi
+
+👉 **One‑way update**
+
+***
+
+### 3.4 Dashboard Metrics
+
+*   Hiển thị:
+    *   số user online
+    *   message / phút
+*   Update mỗi **3–5 giây là đủ**
+
+👉 **Không cần real‑time**
+
+***
+
+## 4️⃣ API tối thiểu
+
+```http
+POST /messages
+GET  /rooms/{id}/messages
+
+GET  /presence/subscribe
+POST /presence/heartbeat
+
+GET  /activities/subscribe
+
+GET  /metrics
+```
+
+***
+
+## 5️⃣ NHIỆM VỤ CHÍNH (Core Assignment)
+
+### ✅ Task 1 – Mapping pattern (BẮT BUỘC)
+
+| Feature       | Pattern bắt buộc | Lý do |
+| ------------- | ---------------- | ----- |
+| Chat message  | ?                | ?     |
+| Presence      | ?                | ?     |
+| Activity feed | ?                | ?     |
+| Dashboard     | ?                | ?     |
+
+👉 **Không chấp nhận** câu trả lời “dùng WebSocket cho tất cả”.
+
+***
+
+### ✅ Task 2 – Implement 3 phiên bản (chọn ≥ 3)
+
+#### (A) Simple Polling
+
+*   Dashboard `/metrics`
+*   Poll mỗi 5s
+*   Đo:
+    *   RPS
+    *   latency
+    *   số request dư thừa
+
+***
+
+#### (B) SSE (Server‑Sent Events)
+
+*   Activity feed
+*   1 chiều server → client
+*   Streaming event
+
+👉 So sánh với polling:
+
+*   latency
+*   số request
+*   độ mượt UI
+
+***
+
+#### (C) WebSocket
+
+*   Chat + Presence
+*   Client send + receive
+*   Broadcast trong room
+
+👉 Bắt buộc có:
+
+*   reconnect
+*   heartbeat / ping‑pong
+
+***
+
+#### (D) (Bonus) WebRTC
+
+*   Typing indicator P2P
+*   So sánh với WebSocket:
+    *   latency
+    *   complexity
+
+***
+
+### ✅ Task 3 – Server‑side propagation (RẤT QUAN TRỌNG)
+
+Phải làm **ít nhất 2 cách**:
+
+#### Option 1: Pull‑based
+
+*   Server poll DB
+*   Client poll server
+
+👉 Chỉ dùng cho dashboard
+
+***
+
+#### Option 2: Pub/Sub
+
+*   Redis / Kafka / NATS
+*   Chat message publish → subscribe
+
+👉 Áp dụng cho:
+
+*   chat
+*   presence
+
+***
+
+## 6️⃣ Các câu hỏi bắt buộc phải trả lời (Interview‑style)
+
+Trong `REPORT.md`, **bắt buộc trả lời**:
+
+1.  Vì sao **Activity Feed dùng SSE mà không dùng WebSocket?**
+2.  Vì sao **Dashboard không cần real‑time?**
+3.  Khi nào **Polling là lựa chọn tốt nhất?**
+4.  Nếu có **1 user với 1 triệu follower**, design này có ổn không?
+5.  Nếu WebSocket server crash, client recover thế nào?
+
+***
+
+## 7️⃣ Benchmark bắt buộc
+
+### Kịch bản
+
+1.  500 user online
+2.  50 room
+3.  5.000 msg/phút
+
+### Đo:
+
+*   p50 / p95 latency chat
+*   số connection mở
+*   CPU server
+*   số request / giây (polling vs SSE)
+
+***

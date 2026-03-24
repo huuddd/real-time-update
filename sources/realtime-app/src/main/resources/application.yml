@@ -1,0 +1,13 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: realtime-app
+
+# Logging
+logging:
+  level:
+    com.example.realtime: DEBUG
+    org.springframework.web.socket: DEBUG
+    org.springframework.messaging: DEBUG

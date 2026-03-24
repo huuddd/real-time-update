@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Chat — WebSocket Test Client</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; height: 100vh; display: flex; }
+
+        /* Sidebar */
+        .sidebar { width: 250px; background: #16213e; padding: 16px; display: flex; flex-direction: column; }
+        .sidebar h2 { color: #e94560; margin-bottom: 16px; font-size: 18px; }
+        .connection-status { padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; font-weight: 600; }
+        .status-connected { background: #0f3d0f; color: #4caf50; }
+        .status-disconnected { background: #3d0f0f; color: #f44336; }
+        .status-connecting { background: #3d3d0f; color: #ff9800; }
+
+        .online-users { flex: 1; }
+        .online-users h3 { color: #aaa; font-size: 13px; text-transform: uppercase; margin-bottom: 8px; }
+        .user-item { padding: 6px 0; font-size: 14px; }
+        .user-item::before { content: '🟢 '; }
+        .online-count { color: #888; font-size: 12px; margin-bottom: 8px; }
+
+        /* Main */
+        .main { flex: 1; display: flex; flex-direction: column; }
+
+        /* Header */
+        .header { background: #16213e; padding: 12px 20px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 12px; }
+        .header h1 { font-size: 16px; color: #e94560; }
+        .room-input { background: #1a1a2e; border: 1px solid #444; color: #eee; padding: 6px 10px; border-radius: 4px; font-size: 13px; width: 120px; }
+        .reconnect-info { font-size: 11px; color: #888; margin-left: auto; }
+
+        /* Login */
+        .login-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 100; }
+        .login-box { background: #16213e; padding: 32px; border-radius: 12px; text-align: center; }
+        .login-box h2 { color: #e94560; margin-bottom: 16px; }
+        .login-box input { background: #1a1a2e; border: 1px solid #444; color: #eee; padding: 10px 16px; border-radius: 6px; font-size: 16px; width: 250px; margin-bottom: 12px; display: block; }
+        .login-box button { background: #e94560; color: white; border: none; padding: 10px 24px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .login-box button:hover { background: #c73650; }
+
+        /* Messages */
+        .messages { flex: 1; overflow-y: auto; padding: 16px 20px; }
+        .message { margin-bottom: 12px; }
+        .message .meta { font-size: 12px; color: #888; margin-bottom: 2px; }
+        .message .meta .sender { color: #e94560; font-weight: 600; }
+        .message .content { background: #16213e; padding: 8px 12px; border-radius: 8px; display: inline-block; max-width: 70%; font-size: 14px; }
+        .message.own .content { background: #0a3d62; }
+        .message.system { text-align: center; }
+        .message.system .content { background: transparent; color: #666; font-size: 12px; font-style: italic; }
+
+        .typing-indicator { padding: 4px 20px; font-size: 12px; color: #888; height: 24px; }
+
+        /* Input */
+        .input-area { padding: 12px 20px; background: #16213e; border-top: 1px solid #333; display: flex; gap: 8px; }
+        .input-area input { flex: 1; background: #1a1a2e; border: 1px solid #444; color: #eee; padding: 10px 14px; border-radius: 6px; font-size: 14px; }
+        .input-area button { background: #e94560; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .input-area button:hover { background: #c73650; }
+        .input-area button:disabled { background: #555; cursor: not-allowed; }
+
+        /* Log */
+        .log-panel { height: 150px; background: #0d0d1a; border-top: 1px solid #333; overflow-y: auto; padding: 8px 12px; font-family: 'Courier New', monospace; font-size: 11px; }
+        .log-entry { margin-bottom: 2px; }
+        .log-entry.info { color: #4caf50; }
+        .log-entry.warn { color: #ff9800; }
+        .log-entry.error { color: #f44336; }
+        .log-entry.debug { color: #666; }
+    </style>
+</head>
+<body>
+
+<!-- Login Overlay -->
+<div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+        <h2>🚀 Join Chat</h2>
+        <input type="text" id="usernameInput" placeholder="Enter username..." autofocus>
+        <input type="text" id="roomInput" placeholder="Room (default: general)" value="general">
+        <button onclick="login()">Connect</button>
+    </div>
+</div>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>💬 Real-Time Chat</h2>
+    <div class="connection-status status-disconnected" id="connectionStatus">⚫ Disconnected</div>
+    <div class="online-users">
+        <h3>Online Users</h3>
+        <div class="online-count" id="onlineCount">0 users</div>
+        <div id="userList"></div>
+    </div>
+</div>
+
+<!-- Main Area -->
+<div class="main">
+    <div class="header">
+        <h1>Room: <span id="currentRoom">general</span></h1>
+        <div class="reconnect-info" id="reconnectInfo"></div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="typing-indicator" id="typingIndicator"></div>
+    <div class="input-area">
+        <input type="text" id="messageInput" placeholder="Type a message..." disabled onkeydown="handleKeyDown(event)" oninput="handleTyping()">
+        <button id="sendBtn" onclick="sendMessage()" disabled>Send</button>
+    </div>
+    <div class="log-panel" id="logPanel"></div>
+</div>
+
+<!-- STOMP.js via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script>
+    // ─── State ──────────────────────────────────────────────────────
+    let stompClient = null;
+    let currentUser = null;
+    let currentRoom = 'general';
+    let connected = false;
+
+    // Reconnect state
+    let reconnectAttempt = 0;
+    let reconnectTimer = null;
+    const BASE_DELAY = 1000;      // 1s
+    const MAX_DELAY = 30000;      // 30s cap
+    const MAX_RECONNECT = 50;     // stop after 50 attempts
+
+    // Heartbeat
+    let heartbeatInterval = null;
+    const HEARTBEAT_INTERVAL = 30000;  // 30s
+
+    // Typing
+    let typingTimeout = null;
+    let lastTypingSent = 0;
+    const TYPING_THROTTLE = 500;  // 500ms throttle
+    const typingUsers = new Map(); // username → timeout
+
+    // ─── Login ──────────────────────────────────────────────────────
+    function login() {
+        const username = document.getElementById('usernameInput').value.trim();
+        const room = document.getElementById('roomInput').value.trim() || 'general';
+        if (!username) return;
+
+        currentUser = username;
+        currentRoom = room;
+        document.getElementById('currentRoom').textContent = room;
+        document.getElementById('loginOverlay').style.display = 'none';
+
+        connect();
+    }
+
+    document.getElementById('usernameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') login();
+    });
+
+    // ─── WebSocket Connect ──────────────────────────────────────────
+    function connect() {
+        setConnectionStatus('connecting');
+        addLog('info', `Connecting as "${currentUser}" to room "${currentRoom}"...`);
+
+        stompClient = new StompJs.Client({
+            brokerURL: `ws://${window.location.host}/ws/chat`,
+
+            // STOMP-level heartbeat (transport layer)
+            heartbeatIncoming: 10000,
+            heartbeatOutgoing: 10000,
+
+            // Custom headers — server reads "username" for presence
+            connectHeaders: {
+                username: currentUser
+            },
+
+            // ─── On Connect ─────────────────────────────────
+            onConnect: (frame) => {
+                connected = true;
+                reconnectAttempt = 0;  // reset backoff
+                setConnectionStatus('connected');
+                addLog('info', `Connected! (server: ${frame.headers['server'] || 'unknown'})`);
+
+                // Subscribe to room messages
+                stompClient.subscribe(`/topic/room/${currentRoom}`, (msg) => {
+                    const chatMsg = JSON.parse(msg.body);
+                    displayMessage(chatMsg);
+                });
+
+                // Subscribe to typing events
+                stompClient.subscribe(`/topic/room/${currentRoom}/typing`, (msg) => {
+                    const event = JSON.parse(msg.body);
+                    handleTypingEvent(event);
+                });
+
+                // Subscribe to presence events
+                stompClient.subscribe('/topic/presence', (msg) => {
+                    const event = JSON.parse(msg.body);
+                    handlePresenceEvent(event);
+                });
+
+                // Send JOIN event
+                stompClient.publish({
+                    destination: `/app/chat.join/${currentRoom}`,
+                    body: JSON.stringify({ sender: currentUser })
+                });
+
+                // Start application heartbeat
+                startHeartbeat();
+
+                // Fetch history + online users
+                fetchHistory();
+                fetchOnlineUsers();
+
+                // Enable input
+                document.getElementById('messageInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+                document.getElementById('messageInput').focus();
+            },
+
+            // ─── On Disconnect ──────────────────────────────
+            onDisconnect: () => {
+                handleDisconnect('STOMP disconnect');
+            },
+
+            // ─── On Error ───────────────────────────────────
+            onStompError: (frame) => {
+                addLog('error', `STOMP error: ${frame.headers['message']}`);
+                handleDisconnect('STOMP error');
+            },
+
+            // ─── On WebSocket Close ─────────────────────────
+            onWebSocketClose: (event) => {
+                addLog('warn', `WebSocket closed: code=${event.code} reason=${event.reason || 'none'}`);
+                handleDisconnect('WebSocket close');
+            },
+
+            onWebSocketError: (event) => {
+                addLog('error', 'WebSocket error');
+            }
+        });
+
+        // Disable built-in reconnect — we handle it ourselves
+        stompClient.reconnectDelay = 0;
+
+        stompClient.activate();
+    }
+
+    // ─── Disconnect Handler ─────────────────────────────────────────
+    function handleDisconnect(reason) {
+        if (!connected && reconnectTimer) return; // already reconnecting
+        connected = false;
+        stopHeartbeat();
+
+        document.getElementById('messageInput').disabled = true;
+        document.getElementById('sendBtn').disabled = true;
+
+        setConnectionStatus('disconnected');
+        addLog('warn', `Disconnected: ${reason}`);
+
+        scheduleReconnect();
+    }
+
+    // ─── Exponential Backoff + Jitter Reconnect ─────────────────────
+    function scheduleReconnect() {
+        if (reconnectAttempt >= MAX_RECONNECT) {
+            addLog('error', `Max reconnect attempts (${MAX_RECONNECT}) reached. Give up.`);
+            document.getElementById('reconnectInfo').textContent = 'Connection lost. Refresh page to retry.';
+            return;
+        }
+
+        // Exponential backoff: delay = min(base * 2^attempt, maxDelay)
+        const exponentialDelay = Math.min(BASE_DELAY * Math.pow(2, reconnectAttempt), MAX_DELAY);
+
+        // Jitter: random 0 to exponentialDelay
+        const jitter = Math.random() * exponentialDelay;
+        const delay = Math.floor(exponentialDelay + jitter);
+
+        reconnectAttempt++;
+
+        addLog('info', `Reconnect attempt ${reconnectAttempt} in ${(delay/1000).toFixed(1)}s (backoff + jitter)`);
+        document.getElementById('reconnectInfo').textContent =
+            `Reconnecting in ${(delay/1000).toFixed(1)}s (attempt ${reconnectAttempt})`;
+
+        // Countdown display
+        const startTime = Date.now();
+        const countdownInterval = setInterval(() => {
+            const remaining = Math.max(0, delay - (Date.now() - startTime));
+            if (remaining <= 0) {
+                clearInterval(countdownInterval);
+                return;
+            }
+            document.getElementById('reconnectInfo').textContent =
+                `Reconnecting in ${(remaining/1000).toFixed(0)}s (attempt ${reconnectAttempt})`;
+        }, 500);
+
+        reconnectTimer = setTimeout(() => {
+            clearInterval(countdownInterval);
+            document.getElementById('reconnectInfo').textContent = 'Connecting...';
+            addLog('info', `Attempting reconnect #${reconnectAttempt}...`);
+
+            // Deactivate old client if exists
+            if (stompClient) {
+                try { stompClient.deactivate(); } catch(e) {}
+            }
+
+            connect();
+            reconnectTimer = null;
+        }, delay);
+    }
+
+    // ─── Application Heartbeat ──────────────────────────────────────
+    function startHeartbeat() {
+        stopHeartbeat();
+        heartbeatInterval = setInterval(() => {
+            if (connected && stompClient) {
+                stompClient.publish({
+                    destination: '/app/presence.heartbeat',
+                    body: JSON.stringify({ username: currentUser })
+                });
+                addLog('debug', '💓 Heartbeat sent');
+            }
+        }, HEARTBEAT_INTERVAL);
+    }
+
+    function stopHeartbeat() {
+        if (heartbeatInterval) {
+            clearInterval(heartbeatInterval);
+            heartbeatInterval = null;
+        }
+    }
+
+    // ─── Send Message ───────────────────────────────────────────────
+    function sendMessage() {
+        const input = document.getElementById('messageInput');
+        const content = input.value.trim();
+        if (!content || !connected) return;
+
+        stompClient.publish({
+            destination: `/app/chat.send/${currentRoom}`,
+            body: JSON.stringify({
+                sender: currentUser,
+                content: content
+            })
+        });
+
+        // Send typing=false
+        sendTypingStop();
+
+        input.value = '';
+        input.focus();
+    }
+
+    function handleKeyDown(event) {
+        if (event.key === 'Enter') sendMessage();
+    }
+
+    // ─── Typing Indicator (Client Throttle) ─────────────────────────
+    function handleTyping() {
+        if (!connected) return;
+
+        const now = Date.now();
+
+        // Throttle: chỉ gửi tối đa 1 lần mỗi TYPING_THROTTLE ms
+        if (now - lastTypingSent > TYPING_THROTTLE) {
+            stompClient.publish({
+                destination: `/app/chat.typing/${currentRoom}`,
+                body: JSON.stringify({ sender: currentUser, typing: true })
+            });
+            lastTypingSent = now;
+        }
+
+        // Auto stop typing after 2s of no input
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(sendTypingStop, 2000);
+    }
+
+    function sendTypingStop() {
+        if (!connected) return;
+        clearTimeout(typingTimeout);
+        stompClient.publish({
+            destination: `/app/chat.typing/${currentRoom}`,
+            body: JSON.stringify({ sender: currentUser, typing: false })
+        });
+    }
+
+    function handleTypingEvent(event) {
+        if (event.sender === currentUser) return;  // client-side filter
+
+        if (event.typing) {
+            typingUsers.set(event.sender, setTimeout(() => {
+                typingUsers.delete(event.sender);
+                updateTypingDisplay();
+            }, 3000));
+        } else {
+            const timeout = typingUsers.get(event.sender);
+            if (timeout) clearTimeout(timeout);
+            typingUsers.delete(event.sender);
+        }
+        updateTypingDisplay();
+    }
+
+    function updateTypingDisplay() {
+        const el = document.getElementById('typingIndicator');
+        const users = Array.from(typingUsers.keys());
+        if (users.length === 0) {
+            el.textContent = '';
+        } else if (users.length === 1) {
+            el.textContent = `${users[0]} is typing...`;
+        } else if (users.length <= 3) {
+            el.textContent = `${users.join(', ')} are typing...`;
+        } else {
+            el.textContent = `${users.length} people are typing...`;
+        }
+    }
+
+    // ─── Presence ───────────────────────────────────────────────────
+    function handlePresenceEvent(event) {
+        const action = event.eventType === 'ONLINE' ? '🟢 online' : '⚫ offline';
+        addLog('info', `Presence: ${event.username} is ${action} (total: ${event.onlineCount})`);
+        fetchOnlineUsers(); // refresh full list
+    }
+
+    async function fetchOnlineUsers() {
+        try {
+            const res = await fetch('/presence/online');
+            const data = await res.json();
+            document.getElementById('onlineCount').textContent = `${data.count} user(s)`;
+            const listEl = document.getElementById('userList');
+            listEl.innerHTML = '';
+            const users = Array.isArray(data.onlineUsers) ? data.onlineUsers : [];
+            users.forEach(u => {
+                const div = document.createElement('div');
+                div.className = 'user-item';
+                div.textContent = u + (u === currentUser ? ' (you)' : '');
+                listEl.appendChild(div);
+            });
+        } catch (e) {
+            addLog('debug', 'Failed to fetch online users');
+        }
+    }
+
+    // ─── Fetch History (Message Recovery) ───────────────────────────
+    async function fetchHistory() {
+        try {
+            const res = await fetch(`/rooms/${currentRoom}/messages?limit=50`);
+            const messages = await res.json();
+            addLog('info', `Fetched ${messages.length} history messages`);
+            messages.forEach(msg => displayMessage(msg, true));
+        } catch (e) {
+            addLog('debug', 'Failed to fetch history');
+        }
+    }
+
+    // ─── Display Message ────────────────────────────────────────────
+    function displayMessage(msg, isHistory = false) {
+        const container = document.getElementById('messages');
+        const div = document.createElement('div');
+
+        if (msg.type === 'JOIN' || msg.type === 'LEAVE') {
+            div.className = 'message system';
+            div.innerHTML = `<span class="content">${msg.content}</span>`;
+        } else {
+            const isOwn = msg.sender === currentUser;
+            div.className = `message ${isOwn ? 'own' : ''}`;
+            const time = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString() : '';
+            div.innerHTML = `
+                <div class="meta"><span class="sender">${msg.sender}</span> · ${time}${isHistory ? ' (history)' : ''}</div>
+                <div class="content">${escapeHtml(msg.content)}</div>
+            `;
+        }
+
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // ─── Connection Status UI ───────────────────────────────────────
+    function setConnectionStatus(status) {
+        const el = document.getElementById('connectionStatus');
+        el.className = 'connection-status';
+        switch (status) {
+            case 'connected':
+                el.className += ' status-connected';
+                el.textContent = '🟢 Connected';
+                document.getElementById('reconnectInfo').textContent = '';
+                break;
+            case 'disconnected':
+                el.className += ' status-disconnected';
+                el.textContent = '⚫ Disconnected';
+                break;
+            case 'connecting':
+                el.className += ' status-connecting';
+                el.textContent = '🟡 Connecting...';
+                break;
+        }
+    }
+
+    // ─── Log Panel ──────────────────────────────────────────────────
+    function addLog(level, message) {
+        const panel = document.getElementById('logPanel');
+        const entry = document.createElement('div');
+        entry.className = `log-entry ${level}`;
+        const time = new Date().toLocaleTimeString();
+        entry.textContent = `[${time}] ${message}`;
+        panel.appendChild(entry);
+        panel.scrollTop = panel.scrollHeight;
+    }
+
+    // ─── Utils ──────────────────────────────────────────────────────
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+</body>
+</html>

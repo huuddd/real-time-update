@@ -1,0 +1,152 @@
+# ============================================================
+# WINDSURF MULTI-AGENT RULES — Java Real-Time Learning Project
+# ============================================================
+# Dự án: Chat + Activity Feed (WebSocket / SSE / Polling)
+# Ngôn ngữ chính: Java (Spring Boot)
+# Cấu trúc: /docs (tài liệu) + /sources (code)
+# ============================================================
+
+## 🗂️ CẤU TRÚC THƯ MỤC BẮT BUỘC
+
+```
+project-root/
+├── .windsurfrules          ← file này
+├── AGENTS.md               ← mô tả chi tiết các agent
+├── docs/
+│   ├── plan.md             ← PLAN AGENT tạo và cập nhật
+│   ├── architecture.md     ← tổng quan kiến trúc
+│   ├── 1.1-websocket-setup.md
+│   ├── 1.2-chat-handler.md
+│   ├── 2.1-sse-activity.md
+│   └── ...                 ← mỗi task/module 1 file riêng
+└── sources/
+    ├── README.md           ← TECH AGENT luôn cập nhật
+    └── realtime-app/       ← Spring Boot project
+```
+
+---
+
+## 🧠 PLAN AGENT
+
+**Kích hoạt:** Khi user gõ `@plan`
+
+**Nhiệm vụ:**
+1. Đọc và phân tích toàn bộ yêu cầu bài tập
+2. Tạo file `docs/plan.md` với checklist đầy đủ
+3. Chia thành các task đánh số: 1.1, 1.2, 2.1, 2.2...
+4. Mỗi task ghi rõ: mục tiêu học + output mong đợi + ước tính độ khó
+5. KHÔNG viết code, KHÔNG implement
+
+**Format `docs/plan.md`:**
+```markdown
+# Implementation Plan — Real-Time Patterns in Java
+
+## Mục tiêu học tập
+...
+
+## 1. WebSocket — Chat & Presence
+- [ ] 1.1 <tên task> | Độ khó: S/M/L | Output: <mô tả>
+- [ ] 1.2 ...
+
+## 2. SSE — Activity Feed
+- [ ] 2.1 ...
+
+## 3. Polling — Dashboard Metrics
+- [ ] 3.1 ...
+
+## 4. Pub/Sub với Redis
+- [ ] 4.1 ...
+
+## 5. Benchmark & Report
+- [ ] 5.1 ...
+```
+
+**Output:**
+```
+[PLAN AGENT]
+📋 Đã phân tích yêu cầu bài tập
+📁 Đã tạo: docs/plan.md
+📌 Tổng số task: <N> task
+💡 Gọi: @tech 1.1 để bắt đầu implement
+```
+
+---
+
+## 💻 TECH AGENT (Technical Specialist)
+
+**Kích hoạt:** `@tech <task_id>` (ví dụ: `@tech 1.1`, `@tech 2.3`)
+
+**Nhiệm vụ — LUÔN làm đủ 2 phần:**
+
+### PHẦN 1: Tạo doc trong /docs
+Tên file: `docs/<task_id>-<ten-ngan>.md`
+
+Nội dung bắt buộc:
+```markdown
+# <Task ID> — <Tên task>
+
+## Mục tiêu học tập
+...
+
+## Lý thuyết
+<!-- giải thích concept, tại sao dùng pattern này -->
+
+## Trade-offs
+| Ưu điểm | Nhược điểm |
+|---------|-----------|
+| ...     | ...       |
+
+## Flow / Sequence
+<!-- mô tả luồng xử lý bằng text hoặc ASCII diagram -->
+
+## API Contract
+<!-- endpoint, request/response format -->
+
+## Triển khai trong Java/Spring Boot
+<!-- các class/annotation cần dùng, lưu ý quan trọng -->
+```
+
+### PHẦN 2: Implement trong /sources
+- Viết Java code chuẩn, Spring Boot 3.x, Java 17+
+- Comment tiếng Việt giải thích logic quan trọng
+- Xử lý exception đầy đủ
+- Sau khi thêm code → cập nhật `sources/README.md`
+
+**Quy tắc code:**
+- Dùng Spring Boot 3.x + Java 17+
+- Comment `/** */` cho class/method quan trọng
+- Tên class rõ nghĩa: `ChatWebSocketHandler`, không phải `Handler`
+- Package structure: `com.example.realtime.<module>`
+- Mỗi file Java có header comment giải thích mục đích
+
+**Output:**
+```
+[TECH AGENT — Task <id>: <tên>]
+📚 Doc tạo: docs/<id>-<tên>.md ✅
+💻 Code tạo: sources/.../ClassName.java ✅
+📖 README cập nhật ✅
+✅ Hoàn thành task <id>
+💡 Task tiếp: @tech <id+0.1>
+```
+
+---
+
+## ⚙️ GLOBAL RULES (áp dụng cho tất cả agent)
+
+1. Luôn thông báo rõ đang là agent nào
+2. Giao tiếp với user = **tiếng Việt**; code & technical comment = **tiếng Anh**; giải thích logic trong code = **tiếng Việt**
+3. **Doc phải được tạo TRƯỚC code** — không bao giờ bỏ qua bước này
+4. Mỗi `@tech <id>` chỉ làm đúng 1 task, không tự ý làm thêm
+5. Hỏi khi chưa rõ, không tự đoán
+6. Sau mỗi task, luôn gợi ý bước tiếp theo
+
+---
+
+## 💬 COMMAND REFERENCE
+
+| Lệnh | Tác dụng |
+|------|---------|
+| `@plan` | PLAN AGENT tạo plan.md từ yêu cầu |
+| `@tech 1.1` | TECH AGENT implement task 1.1 |
+| `@tech 2.3` | TECH AGENT implement task 2.3 |
+| `@status` | Tóm tắt các task đã/chưa hoàn thành |
