@@ -1,0 +1,69 @@
+# Docker Compose — Real-Time Patterns Project
+#
+# Services:
+#   app       — Spring Boot (port 8080)
+#   app2      — Spring Boot instance 2 (port 8081) — test multi-instance
+#   redis     — Redis 7 (port 6379)
+#
+# Chạy:
+#   docker-compose up -d                    # start all
+#   docker-compose up -d app redis          # chỉ 1 instance + Redis
+#   docker-compose logs -f app              # xem logs
+#   docker-compose down                     # stop all
+
+version: '3.8'
+
+services:
+  # ─── Redis ────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: realtime-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ─── App Instance 1 ──────────────────────────────────────────
+  app:
+    build:
+      context: ./sources/realtime-app
+      dockerfile: Dockerfile
+    container_name: realtime-app-1
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ─── App Instance 2 (test multi-instance Pub/Sub) ────────────
+  app2:
+    build:
+      context: ./sources/realtime-app
+      dockerfile: Dockerfile
+    container_name: realtime-app-2
+    ports:
+      - "8081:8080"
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    profiles:
+      - multi    # chỉ start khi: docker-compose --profile multi up
+
+volumes:
+  redis-data:
