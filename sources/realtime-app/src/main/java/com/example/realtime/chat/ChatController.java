@@ -8,6 +8,8 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import com.example.realtime.activity.ActivityService;
+
 import java.time.Instant;
 
 /**
@@ -32,11 +34,14 @@ public class ChatController {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final ChatMessageStore messageStore;
+    private final ActivityService activityService;
 
     public ChatController(SimpMessagingTemplate messagingTemplate,
-                          ChatMessageStore messageStore) {
+                          ChatMessageStore messageStore,
+                          ActivityService activityService) {
         this.messagingTemplate = messagingTemplate;
         this.messageStore = messageStore;
+        this.activityService = activityService;
     }
 
     /**
@@ -65,6 +70,9 @@ public class ChatController {
 
         // Broadcast tới tất cả subscribers trong room
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish activity event qua SSE
+        activityService.messageSent(message.getSender(), roomId);
     }
 
     /**
@@ -85,6 +93,9 @@ public class ChatController {
 
         messageStore.addMessage(roomId, message);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish activity event qua SSE
+        activityService.userJoinedRoom(message.getSender(), roomId);
     }
 
     /**
@@ -105,5 +116,8 @@ public class ChatController {
 
         messageStore.addMessage(roomId, message);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Publish activity event qua SSE
+        activityService.userLeftRoom(message.getSender(), roomId);
     }
 }

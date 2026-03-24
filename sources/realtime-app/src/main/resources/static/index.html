@@ -16,7 +16,15 @@
         .status-disconnected { background: #3d0f0f; color: #f44336; }
         .status-connecting { background: #3d3d0f; color: #ff9800; }
 
-        .online-users { flex: 1; }
+        .online-users { flex: 1; overflow-y: auto; }
+
+        /* Activity Feed */
+        .activity-feed { height: 200px; border-top: 1px solid #333; padding-top: 8px; margin-top: 8px; overflow-y: auto; }
+        .activity-feed h3 { color: #aaa; font-size: 13px; text-transform: uppercase; margin-bottom: 8px; }
+        .activity-item { padding: 4px 0; font-size: 12px; color: #aaa; border-bottom: 1px solid #1a1a2e; }
+        .activity-item .activity-time { color: #555; font-size: 10px; }
+        .activity-item .activity-text { color: #ccc; }
+        .sse-status { font-size: 11px; color: #888; margin-bottom: 4px; }
         .online-users h3 { color: #aaa; font-size: 13px; text-transform: uppercase; margin-bottom: 8px; }
         .user-item { padding: 6px 0; font-size: 14px; }
         .user-item::before { content: '🟢 '; }
@@ -88,6 +96,11 @@
         <div class="online-count" id="onlineCount">0 users</div>
         <div id="userList"></div>
     </div>
+    <div class="activity-feed">
+        <h3>Activity Feed (SSE)</h3>
+        <div class="sse-status" id="sseStatus">SSE: disconnected</div>
+        <div id="activityList"></div>
+    </div>
 </div>
 
 <!-- Main Area -->
@@ -143,6 +156,7 @@
         document.getElementById('loginOverlay').style.display = 'none';
 
         connect();
+        connectSSE();  // Start SSE Activity Feed
     }
 
     document.getElementById('usernameInput').addEventListener('keydown', (e) => {
@@ -496,6 +510,64 @@
         entry.textContent = `[${time}] ${message}`;
         panel.appendChild(entry);
         panel.scrollTop = panel.scrollHeight;
+    }
+
+    // ─── SSE Activity Feed ──────────────────────────────────────────
+    let sseSource = null;
+
+    function connectSSE() {
+        if (sseSource) {
+            sseSource.close();
+        }
+
+        sseSource = new EventSource('/activities/subscribe');
+
+        sseSource.addEventListener('connected', (e) => {
+            const data = JSON.parse(e.data);
+            document.getElementById('sseStatus').textContent = `SSE: connected (${data.subscribers} subscribers)`;
+            addLog('info', `SSE connected (${data.subscribers} subscribers)`);
+        });
+
+        sseSource.addEventListener('activity', (e) => {
+            const event = JSON.parse(e.data);
+            displayActivity(event);
+            addLog('debug', `SSE activity: [${event.type}] ${event.description}`);
+        });
+
+        sseSource.onerror = () => {
+            document.getElementById('sseStatus').textContent = 'SSE: reconnecting...';
+            addLog('warn', 'SSE error — browser auto-reconnecting...');
+        };
+
+        sseSource.onopen = () => {
+            document.getElementById('sseStatus').textContent = 'SSE: connected';
+        };
+    }
+
+    function displayActivity(event) {
+        const list = document.getElementById('activityList');
+        const div = document.createElement('div');
+        div.className = 'activity-item';
+        const time = event.timestamp ? new Date(event.timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+        const icon = getActivityIcon(event.type);
+        div.innerHTML = `<span class="activity-time">${time}</span> ${icon} <span class="activity-text">${escapeHtml(event.description)}</span>`;
+        list.insertBefore(div, list.firstChild);
+
+        // Keep max 50 items
+        while (list.children.length > 50) {
+            list.removeChild(list.lastChild);
+        }
+    }
+
+    function getActivityIcon(type) {
+        switch (type) {
+            case 'USER_JOINED': return '\u{1F7E2}';
+            case 'USER_LEFT': return '\u{26AB}';
+            case 'FILE_UPLOADED': return '\u{1F4CE}';
+            case 'ADMIN_ACTION': return '\u{1F6E1}';
+            case 'MESSAGE_SENT': return '\u{1F4AC}';
+            default: return '\u{2022}';
+        }
     }
 
     // ─── Utils ──────────────────────────────────────────────────────

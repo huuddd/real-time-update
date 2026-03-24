@@ -33,7 +33,8 @@ src/main/java/com/example/realtime/
 │   └── PresenceController.java       ← ✅ 1.4 WS heartbeat + REST fallback
 ├── activity/
 │   ├── ActivityEvent.java            ← ✅ 2.1 Activity event model
-│   └── ActivitySseController.java    ← ✅ 2.1 SSE endpoint + event replay
+│   ├── ActivitySseController.java    ← ✅ 2.1 SSE endpoint + event replay
+│   └── ActivityService.java          ← ✅ 2.2 Publish events from chat/presence
 ├── metrics/                          ← (3.1) Dashboard metrics
 └── pubsub/                           ← (4.1) Redis Pub/Sub
 
@@ -71,7 +72,7 @@ Server chạy tại: http://localhost:8080
 - [x] 1.4 Presence + heartbeat
 - [x] 1.5 Reconnect logic
 - [x] 2.1 SSE endpoint
-- [ ] 2.2 Event streaming
+- [x] 2.2 Event streaming
 - [ ] 2.3 SSE vs Polling comparison
 - [ ] 3.1 Metrics endpoint
 - [ ] 3.2 Client polling

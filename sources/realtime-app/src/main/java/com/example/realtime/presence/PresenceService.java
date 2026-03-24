@@ -1,5 +1,6 @@
 package com.example.realtime.presence;
 
+import com.example.realtime.activity.ActivityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -32,6 +33,7 @@ public class PresenceService {
     private static final long HEARTBEAT_TIMEOUT_MS = 60_000;
 
     private final SimpMessagingTemplate messagingTemplate;
+    private final ActivityService activityService;
 
     /** Track users đang online: username → UserPresence */
     private final Map<String, UserPresence> onlineUsers = new ConcurrentHashMap<>();
@@ -39,8 +41,10 @@ public class PresenceService {
     /** Reverse lookup: sessionId → username (để tìm user khi disconnect event chỉ có sessionId) */
     private final Map<String, String> sessionToUser = new ConcurrentHashMap<>();
 
-    public PresenceService(SimpMessagingTemplate messagingTemplate) {
+    public PresenceService(SimpMessagingTemplate messagingTemplate,
+                           ActivityService activityService) {
         this.messagingTemplate = messagingTemplate;
+        this.activityService = activityService;
     }
 
     /**
@@ -65,6 +69,9 @@ public class PresenceService {
 
         // Broadcast presence event
         broadcastPresenceEvent(username, PresenceEvent.EventType.ONLINE);
+
+        // Publish activity event qua SSE
+        activityService.userOnline(username);
     }
 
     /**
@@ -86,6 +93,9 @@ public class PresenceService {
         log.info("⚫ OFFLINE: {} (session={}, total={})", username, sessionId, onlineUsers.size());
 
         broadcastPresenceEvent(username, PresenceEvent.EventType.OFFLINE);
+
+        // Publish activity event qua SSE
+        activityService.userOffline(username);
     }
 
     /**

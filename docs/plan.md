@@ -79,7 +79,7 @@ Sau dự án này, bạn sẽ:
   - Dùng `SseEmitter` với timeout config
   - Doc: SSE protocol, `text/event-stream`, so sánh với WebSocket
 
-- [ ] **2.2 Event streaming — publish activity events** | M
+- [x] **2.2 Event streaming — publish activity events** | M
   - Output: `ActivityService.java`, `ActivityEvent.java`
   - Sinh events: user joined, file uploaded, admin action
   - Broadcast tới tất cả SseEmitter đang active
