@@ -73,7 +73,7 @@ Server chạy tại: http://localhost:8080
 - [x] 1.5 Reconnect logic
 - [x] 2.1 SSE endpoint
 - [x] 2.2 Event streaming
-- [ ] 2.3 SSE vs Polling comparison
+- [x] 2.3 SSE vs Polling comparison
 - [ ] 3.1 Metrics endpoint
 - [ ] 3.2 Client polling
 - [ ] 4.1 Redis setup

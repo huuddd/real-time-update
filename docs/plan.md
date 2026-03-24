@@ -85,7 +85,7 @@ Sau dự án này, bạn sẽ:
   - Broadcast tới tất cả SseEmitter đang active
   - Doc: SseEmitter lifecycle, error handling, timeout/completion
 
-- [ ] **2.3 So sánh SSE vs Polling** | S
+- [x] **2.3 So sánh SSE vs Polling** | S
   - Output: `docs/2.3-sse-vs-polling.md`
   - Benchmark: latency, số request, resource usage
   - Giải thích khi nào SSE tốt hơn, khi nào không
