@@ -94,7 +94,7 @@ Sau dự án này, bạn sẽ:
 
 ### Phase 3: Polling — Dashboard Metrics
 
-- [ ] **3.1 Metrics endpoint** | S
+- [x] **3.1 Metrics endpoint** | S
   - Output: `MetricsController.java` — `GET /metrics`
   - Trả về: số user online, messages/phút, active rooms
   - Doc: REST endpoint design, response format

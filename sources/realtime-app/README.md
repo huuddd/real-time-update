@@ -34,7 +34,10 @@ src/main/java/com/example/realtime/
 ├── activity/
 │   ├── ActivityEvent.java            ← ✅ 2.1 Activity event model
 │   └── ActivitySseController.java    ← ✅ 2.1 SSE endpoint + event replay
-├── metrics/                          ← (3.1) Dashboard metrics
+├── metrics/
+│   ├── DashboardMetrics.java         ← ✅ 3.1 Metrics DTO (online, rooms, msg/min)
+│   ├── MetricsService.java           ← ✅ 3.1 Collect metrics (sliding window)
+│   └── MetricsController.java        ← ✅ 3.1 GET /metrics (polling endpoint)
 └── pubsub/                           ← (4.1) Redis Pub/Sub
 
 src/main/resources/
@@ -73,7 +76,7 @@ Server chạy tại: http://localhost:8080
 - [x] 2.1 SSE endpoint
 - [ ] 2.2 Event streaming
 - [ ] 2.3 SSE vs Polling comparison
-- [ ] 3.1 Metrics endpoint
+- [x] 3.1 Metrics endpoint
 - [ ] 3.2 Client polling
 - [ ] 4.1 Redis setup
 - [ ] 4.2 Chat Pub/Sub

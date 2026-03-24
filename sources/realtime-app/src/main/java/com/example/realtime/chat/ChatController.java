@@ -8,6 +8,8 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import com.example.realtime.metrics.MetricsService;
+
 import java.time.Instant;
 
 /**
@@ -32,11 +34,14 @@ public class ChatController {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final ChatMessageStore messageStore;
+    private final MetricsService metricsService;
 
     public ChatController(SimpMessagingTemplate messagingTemplate,
-                          ChatMessageStore messageStore) {
+                          ChatMessageStore messageStore,
+                          MetricsService metricsService) {
         this.messagingTemplate = messagingTemplate;
         this.messageStore = messageStore;
+        this.metricsService = metricsService;
     }
 
     /**
@@ -65,6 +70,9 @@ public class ChatController {
 
         // Broadcast tới tất cả subscribers trong room
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // Record message cho metrics (messages/minute sliding window)
+        metricsService.recordMessage();
     }
 
     /**
