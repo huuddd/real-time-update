@@ -117,7 +117,7 @@ Sau dự án này, bạn sẽ:
   - Khi server A nhận message → publish Redis → server B nhận + broadcast WS
   - Doc: Horizontal scaling pattern, message ordering
 
-- [ ] **4.3 Presence Pub/Sub — online/offline events** | M
+- [x] **4.3 Presence Pub/Sub — online/offline events** | M
   - Output: `PresencePublisher.java`, `PresenceSubscriber.java`
   - Sync presence state giữa multiple server instances
   - Doc: Distributed presence, consistency challenges

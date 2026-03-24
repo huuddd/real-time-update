@@ -1,5 +1,7 @@
 package com.example.realtime.presence;
 
+import com.example.realtime.pubsub.RedisPublisher;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -32,6 +34,8 @@ public class PresenceService {
     private static final long HEARTBEAT_TIMEOUT_MS = 60_000;
 
     private final SimpMessagingTemplate messagingTemplate;
+    private final RedisPublisher redisPublisher;
+    private final ObjectMapper objectMapper;
 
     /** Track users đang online: username → UserPresence */
     private final Map<String, UserPresence> onlineUsers = new ConcurrentHashMap<>();
@@ -39,8 +43,12 @@ public class PresenceService {
     /** Reverse lookup: sessionId → username (để tìm user khi disconnect event chỉ có sessionId) */
     private final Map<String, String> sessionToUser = new ConcurrentHashMap<>();
 
-    public PresenceService(SimpMessagingTemplate messagingTemplate) {
+    public PresenceService(SimpMessagingTemplate messagingTemplate,
+                           RedisPublisher redisPublisher,
+                           ObjectMapper objectMapper) {
         this.messagingTemplate = messagingTemplate;
+        this.redisPublisher = redisPublisher;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -63,8 +71,11 @@ public class PresenceService {
 
         log.info("🟢 ONLINE: {} (session={}, total={})", username, sessionId, onlineUsers.size());
 
-        // Broadcast presence event
+        // Broadcast presence event (local WS)
         broadcastPresenceEvent(username, PresenceEvent.EventType.ONLINE);
+
+        // Publish tới Redis → server khác nhận và broadcast cho clients của nó
+        publishPresenceToRedis(username, PresenceEvent.EventType.ONLINE);
     }
 
     /**
@@ -86,6 +97,9 @@ public class PresenceService {
         log.info("⚫ OFFLINE: {} (session={}, total={})", username, sessionId, onlineUsers.size());
 
         broadcastPresenceEvent(username, PresenceEvent.EventType.OFFLINE);
+
+        // Publish tới Redis
+        publishPresenceToRedis(username, PresenceEvent.EventType.OFFLINE);
     }
 
     /**
@@ -126,6 +140,9 @@ public class PresenceService {
                 sessionToUser.remove(presence.getSessionId());
                 log.info("⏰ TIMEOUT: {} (no heartbeat for {}s)", username, HEARTBEAT_TIMEOUT_MS / 1000);
                 broadcastPresenceEvent(username, PresenceEvent.EventType.OFFLINE);
+
+                // Publish timeout offline tới Redis
+                publishPresenceToRedis(username, PresenceEvent.EventType.OFFLINE);
             }
         }
     }
@@ -164,5 +181,22 @@ public class PresenceService {
     private void broadcastPresenceEvent(String username, PresenceEvent.EventType eventType) {
         PresenceEvent event = new PresenceEvent(username, eventType, onlineUsers.size());
         messagingTemplate.convertAndSend("/topic/presence", event);
+    }
+
+    /**
+     * Publish presence event tới Redis Pub/Sub.
+     *
+     * Flow: PresenceEvent → JSON → RedisPublisher → Redis channel "presence:events".
+     * Server khác subscribe → nhận → broadcast WS local.
+     * Chống loop: RedisSubscriber skip messages có originServerId == SERVER_ID.
+     */
+    private void publishPresenceToRedis(String username, PresenceEvent.EventType eventType) {
+        try {
+            PresenceEvent event = new PresenceEvent(username, eventType, onlineUsers.size());
+            String json = objectMapper.writeValueAsString(event);
+            redisPublisher.publishPresenceEvent(json);
+        } catch (Exception e) {
+            log.warn("Failed to publish presence event to Redis: {}", e.getMessage());
+        }
     }
 }
