@@ -16,8 +16,18 @@
         .status-disconnected { background: #3d0f0f; color: #f44336; }
         .status-connecting { background: #3d3d0f; color: #ff9800; }
 
-        .online-users { flex: 1; }
+        .online-users { flex: 1; overflow-y: auto; }
         .online-users h3 { color: #aaa; font-size: 13px; text-transform: uppercase; margin-bottom: 8px; }
+
+        /* Dashboard Metrics */
+        .dashboard { border-top: 1px solid #333; padding-top: 8px; margin-top: 8px; }
+        .dashboard h3 { color: #aaa; font-size: 13px; text-transform: uppercase; margin-bottom: 8px; }
+        .metric-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+        .metric-label { color: #888; }
+        .metric-value { color: #e94560; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .poll-stats { margin-top: 6px; padding-top: 6px; border-top: 1px solid #1a1a2e; }
+        .poll-stats .metric-value { color: #ff9800; }
+        .poll-interval { font-size: 11px; color: #555; margin-bottom: 4px; }
         .user-item { padding: 6px 0; font-size: 14px; }
         .user-item::before { content: '🟢 '; }
         .online-count { color: #888; font-size: 12px; margin-bottom: 8px; }
@@ -88,6 +98,21 @@
         <div class="online-count" id="onlineCount">0 users</div>
         <div id="userList"></div>
     </div>
+    <div class="dashboard">
+        <h3>Dashboard (Polling 5s)</h3>
+        <div class="poll-interval" id="pollStatus">Polling: stopped</div>
+        <div class="metric-row"><span class="metric-label">Online Users</span><span class="metric-value" id="metricOnline">-</span></div>
+        <div class="metric-row"><span class="metric-label">Active Rooms</span><span class="metric-value" id="metricRooms">-</span></div>
+        <div class="metric-row"><span class="metric-label">Total Messages</span><span class="metric-value" id="metricTotal">-</span></div>
+        <div class="metric-row"><span class="metric-label">Msg/min</span><span class="metric-value" id="metricMsgMin">-</span></div>
+        <div class="metric-row"><span class="metric-label">Uptime</span><span class="metric-value" id="metricUptime">-</span></div>
+        <div class="poll-stats">
+            <div class="metric-row"><span class="metric-label">Total polls</span><span class="metric-value" id="statPolls">0</span></div>
+            <div class="metric-row"><span class="metric-label">Data changed</span><span class="metric-value" id="statChanged">0</span></div>
+            <div class="metric-row"><span class="metric-label">Wasted</span><span class="metric-value" id="statWasted">0%</span></div>
+            <div class="metric-row"><span class="metric-label">Avg latency</span><span class="metric-value" id="statLatency">-</span></div>
+        </div>
+    </div>
 </div>
 
 <!-- Main Area -->
@@ -143,6 +168,7 @@
         document.getElementById('loginOverlay').style.display = 'none';
 
         connect();
+        startPolling();  // Start Dashboard polling
     }
 
     document.getElementById('usernameInput').addEventListener('keydown', (e) => {
@@ -496,6 +522,76 @@
         entry.textContent = `[${time}] ${message}`;
         panel.appendChild(entry);
         panel.scrollTop = panel.scrollHeight;
+    }
+
+    // ─── Dashboard Polling (5s) ─────────────────────────────────────
+    let pollInterval = null;
+    const POLL_INTERVAL = 5000;  // 5s
+
+    // Polling stats
+    let pollCount = 0;
+    let dataChangedCount = 0;
+    let totalLatency = 0;
+    let lastMetricsJson = null;  // track data changes
+
+    function startPolling() {
+        stopPolling();
+        document.getElementById('pollStatus').textContent = 'Polling: active (every 5s)';
+        addLog('info', 'Dashboard polling started (interval: 5s)');
+
+        // Poll immediately, then every 5s
+        pollMetrics();
+        pollInterval = setInterval(pollMetrics, POLL_INTERVAL);
+    }
+
+    function stopPolling() {
+        if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+        }
+    }
+
+    async function pollMetrics() {
+        const startTime = performance.now();
+        try {
+            const res = await fetch('/metrics');
+            const data = await res.json();
+            const latency = Math.round(performance.now() - startTime);
+
+            // Track stats
+            pollCount++;
+            totalLatency += latency;
+            const currentJson = JSON.stringify(data);
+            if (currentJson !== lastMetricsJson) {
+                dataChangedCount++;
+                lastMetricsJson = currentJson;
+            }
+
+            // Update dashboard UI
+            document.getElementById('metricOnline').textContent = data.onlineUsers;
+            document.getElementById('metricRooms').textContent = data.activeRooms;
+            document.getElementById('metricTotal').textContent = data.totalMessages.toLocaleString();
+            document.getElementById('metricMsgMin').textContent = data.messagesPerMinute;
+            document.getElementById('metricUptime').textContent = formatUptime(data.uptimeSeconds);
+
+            // Update polling stats
+            const wastedPct = pollCount > 0 ? Math.round(((pollCount - dataChangedCount) / pollCount) * 100) : 0;
+            document.getElementById('statPolls').textContent = pollCount;
+            document.getElementById('statChanged').textContent = `${dataChangedCount} (${Math.round(dataChangedCount / pollCount * 100)}%)`;
+            document.getElementById('statWasted').textContent = `${pollCount - dataChangedCount} (${wastedPct}%)`;
+            document.getElementById('statLatency').textContent = `${Math.round(totalLatency / pollCount)}ms`;
+
+            addLog('debug', `Poll #${pollCount}: ${latency}ms, online=${data.onlineUsers}, msg/min=${data.messagesPerMinute}`);
+        } catch (e) {
+            addLog('warn', 'Metrics poll failed');
+        }
+    }
+
+    function formatUptime(seconds) {
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = seconds % 60;
+        return `${h}h ${m}m ${s}s`;
     }
 
     // ─── Utils ──────────────────────────────────────────────────────

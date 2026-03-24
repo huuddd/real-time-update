@@ -99,7 +99,7 @@ Sau dự án này, bạn sẽ:
   - Trả về: số user online, messages/phút, active rooms
   - Doc: REST endpoint design, response format
 
-- [ ] **3.2 Client polling mỗi 5s** | S
+- [x] **3.2 Client polling mỗi 5s** | S
   - Output: Client-side polling logic (JavaScript/HTML hoặc test script)
   - Đo: RPS, latency, số request dư thừa khi data không đổi
   - Doc: Short polling pattern, ETag/conditional GET, khi nào polling là best choice

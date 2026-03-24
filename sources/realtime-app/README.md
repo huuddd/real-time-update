@@ -77,7 +77,7 @@ Server chạy tại: http://localhost:8080
 - [ ] 2.2 Event streaming
 - [ ] 2.3 SSE vs Polling comparison
 - [x] 3.1 Metrics endpoint
-- [ ] 3.2 Client polling
+- [x] 3.2 Client polling
 - [ ] 4.1 Redis setup
 - [ ] 4.2 Chat Pub/Sub
 - [ ] 4.3 Presence Pub/Sub
