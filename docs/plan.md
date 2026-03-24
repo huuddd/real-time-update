@@ -131,11 +131,11 @@ Sau dự án này, bạn sẽ:
   - Kịch bản: 500 users, 50 rooms, 5000 msg/phút
   - Đo: p50/p95 latency, connections, CPU, RPS
 
-- [ ] **5.2 Đo chi tiết polling vs SSE** | M
+- [x] **5.2 Đo chi tiết polling vs SSE** | M
   - Output: Benchmark results + biểu đồ
   - So sánh: request count, bandwidth, latency
 
-- [ ] **5.3 Viết REPORT.md — trả lời 5 câu hỏi interview** | M
+- [x] **5.3 Viết REPORT.md — trả lời 5 câu hỏi interview** | M
   - Output: `REPORT.md` tại root project
   - Bắt buộc trả lời:
     1. Vì sao Activity Feed dùng SSE mà không dùng WebSocket?

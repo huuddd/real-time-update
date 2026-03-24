@@ -79,5 +79,5 @@ Server chạy tại: http://localhost:8080
 - [ ] 4.2 Chat Pub/Sub
 - [ ] 4.3 Presence Pub/Sub
 - [x] 5.1 Load test
-- [ ] 5.2 Benchmark
-- [ ] 5.3 REPORT.md
+- [x] 5.2 Benchmark
+- [x] 5.3 REPORT.md
