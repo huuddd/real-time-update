@@ -40,6 +40,12 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- Spring Data Redis — Pub/Sub cho multi-instance -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- Lombok (optional, giảm boilerplate) -->
         <dependency>
             <groupId>org.projectlombok</groupId>

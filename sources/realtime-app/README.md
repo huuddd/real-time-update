@@ -35,7 +35,10 @@ src/main/java/com/example/realtime/
 │   ├── ActivityEvent.java            ← ✅ 2.1 Activity event model
 │   └── ActivitySseController.java    ← ✅ 2.1 SSE endpoint + event replay
 ├── metrics/                          ← (3.1) Dashboard metrics
-└── pubsub/                           ← (4.1) Redis Pub/Sub
+└── pubsub/
+    ├── RedisConfig.java              ← ✅ 4.1 Redis Pub/Sub config + listener container
+    ├── RedisPublisher.java           ← ✅ 4.1 Publish to Redis channels
+    └── RedisSubscriber.java          ← ✅ 4.1 Subscribe + broadcast to local WS clients
 
 src/main/resources/
 ├── application.yml
@@ -75,7 +78,7 @@ Server chạy tại: http://localhost:8080
 - [ ] 2.3 SSE vs Polling comparison
 - [ ] 3.1 Metrics endpoint
 - [ ] 3.2 Client polling
-- [ ] 4.1 Redis setup
+- [x] 4.1 Redis setup
 - [ ] 4.2 Chat Pub/Sub
 - [ ] 4.3 Presence Pub/Sub
 - [ ] 5.1 Load test

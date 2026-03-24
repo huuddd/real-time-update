@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: realtime-app
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
 # Logging
 logging:

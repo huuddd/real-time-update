@@ -108,7 +108,7 @@ Sau dự án này, bạn sẽ:
 
 ### Phase 4: Server-side Propagation — Redis Pub/Sub
 
-- [ ] **4.1 Redis setup + Spring Data Redis config** | S
+- [x] **4.1 Redis setup + Spring Data Redis config** | S
   - Output: `RedisConfig.java`, `application.yml` (Redis connection)
   - Doc: Redis Pub/Sub model, so sánh với Kafka/NATS
 
